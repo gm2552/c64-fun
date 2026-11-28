@@ -12,6 +12,8 @@ HELLO
 HELLO C64 WORLD!
 ```
 
+![The HELLO command running in the VICE x64sc emulator](images/vice-screenshot.png)
+
 ## Using the command
 
 `HELLO` works in direct mode and in programs:
@@ -129,3 +131,9 @@ d64copy build/basic-wedge.d64 8
 - **Saved programs:** a program that uses `HELLO` needs the wedge installed before it runs.
 - **Removing the wedge:** reset or power-cycle the C64.
 - **Compatibility:** other software that hooks `$0308` or uses the memory from `$0801` to `$2FFF` may conflict with the wedge.
+
+## AI Disclaimer
+
+At one time--a very long time ago--I was much more skilled at working with a Commodore 64. But that space in my mind was cleared out over time and replaced with other things. What's more, I never write C code for a Commodore 64 back then, so that aspect of developing for Commodore 64 is all new to me. 
+
+Therefore, as I reacquaint myself with the C64 and learn how to write C programs for a C64, I am leaning on Claude Code to help me sort out how it works.

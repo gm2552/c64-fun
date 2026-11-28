@@ -81,3 +81,9 @@ The program uses only standard hardware (VIC-II sprites, default screen at `$040
 - `spr_init` / `spr_set` / `spr_move` from oscar64's `<c64/sprites.h>` configure and move the sprite, including the 9th X bit in `$D010`.
 - `vic_waitBottom()` / `vic_waitTop()` limit the loop to one update per frame.
 - The sprite reverses direction when it hits the edges of the visible area.
+
+## AI Disclaimer
+
+At one time--a very long time ago--I was much more skilled at working with a Commodore 64. But that space in my mind was cleared out over time and replaced with other things. What's more, I never write C code for a Commodore 64 back then, so that aspect of developing for Commodore 64 is all new to me. 
+
+Therefore, as I reacquaint myself with the C64 and learn how to write C programs for a C64, I am leaning on Claude Code to help me sort out how it works.
