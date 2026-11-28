@@ -1,0 +1,13 @@
+{
+    "name": "c-sprite",
+    "description": "Project c-sprite",
+    "toolkit": "oscar64",
+    "sources": [
+        "src/main.c"
+    ],
+    "build": "debug",
+    "definitions": [],
+    "includes": [],
+    "args": [],
+    "compiler": ""
+}

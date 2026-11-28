@@ -27,3 +27,4 @@ Here are a few of the things I've been using and looking into using on this retr
 - Potential TCP library for C64U: https://github.com/c64uploader/libuci
 - Remote Desktop-style Connectivity: https://github.com/amiantos/c64-ultimate-toolbox
 - Another Remote Desktop option: https://github.com/mbosschaart/Stream64
+- [Java Grinder](https://github.com/mikeakohn/java_grinder) and [nakem_asm](https://www.mikekohn.net/micro/naken_asm.php) for compiling Java to C64.
