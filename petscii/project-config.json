@@ -1,0 +1,13 @@
+{
+    "name": "petscii",
+    "description": "Project petscii",
+    "toolkit": "basic",
+    "sources": [
+        "src/main.bas"
+    ],
+    "build": "debug",
+    "definitions": [],
+    "includes": [],
+    "args": [],
+    "compiler": ""
+}
