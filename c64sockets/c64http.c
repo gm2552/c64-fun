@@ -226,7 +226,7 @@ static int perform(const char* method, const char* url, const char* content_type
     if (rc == NET_OK)
     {
         rc = net_write(s, request, request_len);
-        if (rc >= 0 && data)
+        if (rc >= 0 && data && *data)       // an empty body sends nothing
             rc = net_write(s, data, strlen(data));
         if (rc >= 0)
             rc = read_response(s, resp);

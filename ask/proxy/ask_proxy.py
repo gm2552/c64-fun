@@ -2,7 +2,8 @@
 """Proxy between the C64 ASK command and an OpenAI-compatible LLM API.
 
 POST /ask with the question as plain text; the reply is plain ASCII text,
-wrapped for a 40-column screen. Uses only the Python standard library.
+wrapped for a 40-column screen. POST /clear starts a new conversation and
+replies 204 No Content. Uses only the Python standard library.
 """
 import argparse
 import json
@@ -68,6 +69,8 @@ def make_handler(args):
             self.wfile.write(head + body)   # one write, kind to VICE
 
         def do_POST(self):
+            if self.path == "/clear":
+                return self.clear()
             if self.path != "/ask":
                 return self.reply(404, "Not found")
             try:
@@ -86,6 +89,20 @@ def make_handler(args):
                 return self.reply(502, "The LLM did not answer")
             print("A:", answer, flush=True)
             self.reply(200, answer)
+
+        def clear(self):
+            # Start a new conversation. This server keeps no history, so
+            # there is nothing to do. A server with chat memory would begin
+            # a new conversation here, and could keep the old one for later.
+            # Any request body is ignored.
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = 0
+            if 0 < length <= MAX_QUESTION:
+                self.rfile.read(length)
+            print("Starting new conversation", flush=True)
+            self.reply(204, "")
 
     return Handler
 

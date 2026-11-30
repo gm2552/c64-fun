@@ -30,7 +30,9 @@ server, in [`proxy/ask_proxy.py`](proxy/ask_proxy.py). The sample is a minimal
 Python server that passes questions to an LLM running in Ollama. It isn't
 required: any server that answers HTTP `POST` requests on an `/ask` endpoint can
 take its place, written in any language and using any LLM. [The `/ask`
-endpoint](#the-ask-endpoint) describes what such a server must do.
+endpoint](#the-ask-endpoint) describes what such a server must do, and [the
+`/clear` endpoint](#the-clear-endpoint) covers the optional request that starts
+a new conversation.
 
 ## What a BASIC wedge is
 
@@ -101,9 +103,26 @@ work.
 | `ASK "TELL ME A JOKE":PRINT "DONE"` | Quoted, so more statements can follow on the line |
 | `ASK SET 192.168.1.20:8080` | Uses the server at that address. The port defaults to 8080 |
 | `ASK SET` | Shows the server it uses |
+| `ASK CLEAR` | Starts a new conversation |
 
 The server starts as `127.0.0.1:8080`. In VICE that means your own computer.
 The setting is lost when the C64 resets.
+
+### Starting a new conversation
+
+A server can remember the conversation, so that a follow-up such as
+`ASK WHY?` builds on the questions before it. `ASK CLEAR` tells the server to
+start a new conversation: questions after it don't build on earlier ones. It
+prints `STARTING NEW CONVERSATION`.
+
+It doesn't necessarily delete the old conversation. What happens to it is up to
+the server: one that supports sessions could keep it so you can return to it
+later, and another could discard it. The included sample server keeps no
+history, so for it `ASK CLEAR` changes nothing.
+
+Unlike a question, `ASK CLEAR` can be followed by more statements without
+quotes, as in `ASK CLEAR:PRINT "READY FOR A NEW TOPIC"`. In quotes,
+`ASK "CLEAR"` is sent to the LLM as a question.
 
 `ASK` also works in programs:
 
@@ -124,7 +143,7 @@ something goes wrong, it prints one of these:
 | `NO NETWORK DEVICE` | No supported network hardware was found. In VICE, check `-userportdevice 23` |
 | `CANNOT REACH SERVER` | Nothing answered at the server address. Is the server running? Check `ASK SET` |
 | `NO ANSWER (TIMEOUT)` | The server took more than two minutes |
-| `SERVER ERROR` and a code | The server answered with an error, such as `502` when the LLM didn't answer. The server's message follows |
+| `SERVER ERROR` and a code | The server answered with an error, such as `502` when the LLM didn't answer, or `404` from `ASK CLEAR` when the server has no `/clear` endpoint. The server's message follows |
 | `(CUT SHORT)` | The answer was longer than 800 characters, so the end is missing |
 | `QUESTION TOO LONG` | The question is more than about 90 characters |
 
@@ -196,6 +215,22 @@ The C64 prints lowercase letters as uppercase, so the server doesn't need to
 change case. A status other than `200` is shown as `SERVER ERROR` with the code,
 followed by the text of the reply.
 
+### The `/clear` endpoint
+
+`ASK CLEAR` sends `POST /clear` with an empty body. The server should start a
+new conversation, so later questions don't build on earlier ones, and reply
+with any `2xx` status, such as `204 No Content`. The C64 ignores the body of a
+`2xx` reply and prints `STARTING NEW CONVERSATION`; any other status is shown
+as `SERVER ERROR`.
+
+Starting a new conversation doesn't have to delete the old one. A server that
+supports sessions can keep it. A server without conversation memory can simply
+reply `204`. The endpoint is optional: without it, `ASK` still works and only
+`ASK CLEAR` fails.
+
+The C64 sends no client ID, so a server that keeps conversations for more than
+one C64 has to tell them apart some other way, for example by client address.
+
 ### The included server: `ask_proxy.py`
 
 [`proxy/ask_proxy.py`](proxy/ask_proxy.py) is a deliberately simple server, a
@@ -209,6 +244,8 @@ no dependencies, and it:
 - removes characters the C64 can't show, wraps the text at 39 columns and cuts
   it at 700 characters
 - answers each question on its own, with no memory of earlier ones
+- accepts `POST /clear` and replies `204 No Content`. With no memory, there is
+  nothing for it to change
 
 Its options:
 
@@ -233,7 +270,8 @@ server without changing anything on the C64. For example, a
   server
 - add **chat memory**, so follow-up questions like `ASK WHY?` make sense. The
   C64 sends only the question, so the server has to keep the conversation
-  itself, for example per client address
+  itself, for example per client address. Its `/clear` endpoint would then
+  start a new conversation, and could keep the old one for later
 - give the LLM tools, or a personality, through its system prompt
 - add PETSCII color codes to the answer, like the ones in [`petscii`](../petscii)
 

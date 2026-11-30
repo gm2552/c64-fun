@@ -5,8 +5,10 @@
 //   ASK "TELL ME A JOKE":PRINT    quoted, so more statements can follow
 //   ASK SET 192.168.1.20:8080     set the proxy server (port defaults to 8080)
 //   ASK SET                       show the proxy server
+//   ASK CLEAR                     start a new conversation
 //
-// Based on basic-wedge. The question goes by HTTP POST to proxy/ask_proxy.py.
+// Based on basic-wedge. The question goes by HTTP POST to /ask on the proxy
+// (proxy/ask_proxy.py or your own server); CLEAR is a POST to /clear.
 //
 
 #include <stdio.h>
@@ -16,17 +18,24 @@
 // Everything (code, data, heap and C stack) must fit below this address.
 // More network drivers need more room, leaving less memory for BASIC. The
 // drivers are chosen with -dNET_... switches; see c64sockets/README.md.
-// These values also fit unoptimized debug builds.
-#if defined(NET_ETHERNET) && (defined(NET_UCI) || defined(NET_WIC64) || defined(NET_MODEM))
-#define BASIC_START 0x7800
-#elif defined(NET_ETHERNET)
-#define BASIC_START 0x6000
-#elif (defined(NET_UCI) && defined(NET_WIC64) && defined(NET_MODEM))
-#define BASIC_START 0x5800
-#elif (defined(NET_UCI) && (defined(NET_WIC64) || defined(NET_MODEM))) || (defined(NET_WIC64) && defined(NET_MODEM))
-#define BASIC_START 0x5000
+// Unoptimized debug builds (VS Code's debug build defines DEBUG) are bigger
+// and get extra room.
+#ifdef DEBUG
+#define DEBUG_ROOM 0x0400
 #else
-#define BASIC_START 0x4800
+#define DEBUG_ROOM 0
+#endif
+
+#if defined(NET_ETHERNET) && (defined(NET_UCI) || defined(NET_WIC64) || defined(NET_MODEM))
+#define BASIC_START (0x7800 + DEBUG_ROOM)
+#elif defined(NET_ETHERNET)
+#define BASIC_START (0x6000 + DEBUG_ROOM)
+#elif (defined(NET_UCI) && defined(NET_WIC64) && defined(NET_MODEM))
+#define BASIC_START (0x5800 + DEBUG_ROOM)
+#elif (defined(NET_UCI) && (defined(NET_WIC64) || defined(NET_MODEM))) || (defined(NET_WIC64) && defined(NET_MODEM))
+#define BASIC_START (0x5000 + DEBUG_ROOM)
+#else
+#define BASIC_START (0x4800 + DEBUG_ROOM)
 #endif
 
 #pragma stacksize(0x0400)
@@ -199,21 +208,21 @@ static void set_server(const char* text)
 // The command
 //
 
-static void send_question(void)
+// POST body to an endpoint of the server, such as "ask". Returns the HTTP
+// status, or 0 after printing why there was no reply.
+static int post(const char* endpoint, const char* body, struct http_response* resp)
 {
     if (!have_network)
         have_network = net_init() == NET_OK;
     if (!have_network)
     {
         printf("NO NETWORK DEVICE\n");
-        return;
+        return 0;
     }
 
-    sprintf(url, "http://%s:%u/ask", server_host, server_port);
+    sprintf(url, "http://%s:%u/%s", server_host, server_port, endpoint);
 
-    struct http_response resp = { answer, sizeof(answer) };
-    int rc = http_post(url, "text/plain", question, &resp);
-
+    int rc = http_post(url, "text/plain", body, resp);
     if (rc != NET_OK)
     {
         if (rc == NET_ECONN)
@@ -222,19 +231,77 @@ static void send_question(void)
             printf("NO ANSWER (TIMEOUT)\n");
         else
             printf("NETWORK ERROR %d\n", rc);
-        return;
+        return 0;
     }
+    return resp->status;
+}
 
-    if (resp.status != 200)
-        printf("SERVER ERROR %d\n", resp.status);
+static void send_question(void)
+{
+    struct http_response resp = { answer, sizeof(answer) };
+    int status = post("ask", question, &resp);
+    if (!status)
+        return;
+
+    if (status != 200)
+        printf("SERVER ERROR %d\n", status);
     http_print(resp.body);
     printf("\n");
     if (resp.truncated)
         printf("(CUT SHORT)\n");
 }
 
+//
+// ASK CLEAR
+//
+
+// Is the argument just CLEAR? It may be followed by ':' and more statements,
+// so it is checked in the BASIC line itself. CLEAR contains no BASIC keyword,
+// so it is stored as plain letters.
+static char is_clear(void)
+{
+    const char* p = arg_ptr;
+    while (*p == ' ')
+        p++;
+    for (char i = 0; i < 5; i++)
+        if (*p++ != "CLEAR"[i])
+            return 0;
+    while (*p == ' ')
+        p++;
+    if (*p && *p != ':')
+        return 0;
+
+    resume_ptr = p - 1;
+    return 1;
+}
+
+// Ask the server to start a new conversation. Questions after this don't
+// build on earlier ones. The server may still keep the old conversation.
+static void new_conversation(void)
+{
+    struct http_response resp = { answer, sizeof(answer) };
+    int status = post("clear", "", &resp);
+    if (!status)
+        return;
+
+    if (status >= 200 && status < 300)
+        printf("STARTING NEW CONVERSATION\n");
+    else
+    {
+        printf("SERVER ERROR %d\n", status);
+        http_print(resp.body);
+        printf("\n");
+    }
+}
+
 void ask_command(void)
 {
+    if (is_clear())
+    {
+        new_conversation();
+        return;
+    }
+
     char too_long = read_argument();
     to_ascii();
 
