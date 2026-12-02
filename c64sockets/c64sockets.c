@@ -1,11 +1,7 @@
 #include <stddef.h>
 #include "net_driver.h"
 
-// Choose drivers with compiler switches (-dNAME). With no switch, only WiC64
-// is built in. With any switch, only the drivers named are built in.
-#if !defined(NET_UCI) && !defined(NET_ETHERNET) && !defined(NET_WIC64) && !defined(NET_MODEM)
-#define NET_WIC64
-#endif
+// The drivers built in are chosen in c64sockets.h
 
 #ifdef NET_UCI
 #include "driver_uci.h"

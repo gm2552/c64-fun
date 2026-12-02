@@ -14,6 +14,7 @@ static void model_command(unsigned char v);
 static unsigned char model_response(void);
 static unsigned char model_status_text(void);
 static unsigned char model_jiffy(void);
+static void model_unlock(void);
 
 #define UCI_HOST_TEST
 #define UCI_STATUS()       model_status()
@@ -23,6 +24,7 @@ static unsigned char model_jiffy(void);
 #define UCI_RESPONSE()     model_response()
 #define UCI_STATUS_TEXT()  model_status_text()
 #define UCI_JIFFY()        model_jiffy()
+#define UCI_UNLOCK()       model_unlock()
 #include "../driver_uci.c"
 
 int net_read_ticks = 600;
@@ -37,6 +39,10 @@ static int  hung, no_data_polls, peer_closed, two_blocks;
 static char written[2000];
 static int  written_len, commands;
 static const char* incoming = "";
+
+// Firmware 3.15+ unlock: with Command Interface off the registers are hidden
+// until the unlock, then appear after a while with an abort still pending
+static int  locked, unlock_works, unlocks, appear_reads, abort_reads;
 
 static void answer(const void* data, int len, const char* status)
 {
@@ -97,7 +103,19 @@ static void execute(void)
     }
 }
 
-static unsigned char model_id(void) { return id; }
+static unsigned char model_id(void)
+{
+    if (locked)
+    {
+        if (!unlocks || !unlock_works || appear_reads-- > 0)
+            return 0xff;                 // nothing mapped here
+        locked = 0;
+        abort_reads = 5;
+    }
+    return id;
+}
+
+static void model_unlock(void) { unlocks++; }
 static unsigned char model_jiffy(void) { return jiffy++; }
 static void model_command(unsigned char v) { assert(state == 0); cmd[cmd_len++] = v; }
 
@@ -105,7 +123,7 @@ static void model_control(unsigned char v)
 {
     if (v & 0x01)
     {
-        assert(state == 0);
+        assert(state == 0 && !locked && abort_reads == 0);
         state = 1;
         busy = 3;                        // stays busy for a few status reads
     }
@@ -142,7 +160,9 @@ static unsigned char model_status(void)
             state = 3;
         }
     }
+    assert(!locked);
     unsigned char st = state << 4;
+    if (abort_reads > 0 && abort_reads--) st |= 0x04;
     if (state >= 2 && resp_pos < resp_len) st |= 0x80;
     if (state >= 2 && stat_text[stat_pos]) st |= 0x40;
     return st;
@@ -156,8 +176,11 @@ int main(void)
 {
     char buf[1000];
 
-    id = 0xff;
-    assert(!uci_detect() && commands == 0);      // nothing written
+    locked = 1;                                  // no UCI at all
+    assert(!uci_detect() && commands == 0 && unlocks == 1);
+    unlock_works = 1; appear_reads = 50; unlocks = 0;
+    assert(uci_detect() && unlocks == 1);        // switched on by the unlock
+    assert(uci_detect() && unlocks == 1);        // already on: no second unlock
     id = 0xc9; assert(uci_detect());
     id = 0x49; assert(uci_detect());             // interrupt pending
 

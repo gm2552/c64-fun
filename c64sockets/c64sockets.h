@@ -5,6 +5,15 @@
 #ifndef C64SOCKETS_H
 #define C64SOCKETS_H
 
+// Choose drivers with compiler switches (-dNAME). With no switch, the UCI
+// (C64 Ultimate) and WiC64 drivers are built in. With any switch, only the
+// drivers named are built in. This is here, not in c64sockets.c, so that
+// programs can see which drivers they get.
+#if !defined(NET_UCI) && !defined(NET_ETHERNET) && !defined(NET_WIC64) && !defined(NET_MODEM)
+#define NET_UCI
+#define NET_WIC64
+#endif
+
 #define NET_AF_INET      2
 #define NET_SOCK_STREAM  1
 

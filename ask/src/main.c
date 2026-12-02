@@ -1,11 +1,11 @@
 //
 // BASIC wedge adding the ASK command
 //
-//   ASK TELL ME A JOKE            send the rest of the line
-//   ASK "TELL ME A JOKE":PRINT    quoted, so more statements can follow
-//   ASK SET 192.168.1.20:8080     set the proxy server (port defaults to 8080)
-//   ASK SET                       show the proxy server
-//   ASK CLEAR                     start a new conversation
+//   ASK TELL ME A JOKE                send the rest of the line
+//   ASK "TELL ME A JOKE":PRINT        quoted, so more statements can follow
+//   ASK SETSERVER 192.168.1.20:8080   set the proxy server (port defaults to 8080)
+//   ASK SETSERVER                     show the proxy server
+//   ASK CLEAR                         start a new conversation
 //
 // Based on basic-wedge. The question goes by HTTP POST to /ask on the proxy
 // (proxy/ask_proxy.py or your own server); CLEAR is a POST to /clear.
@@ -155,7 +155,7 @@ static void to_ascii(void)
 }
 
 //
-// ASK SET host[:port]
+// ASK SETSERVER host[:port]
 //
 
 static void show_server(void)
@@ -195,7 +195,7 @@ static void set_server(const char* text)
 
     if (!n || *text || port == 0 || port > 65535)
     {
-        printf("USE: ASK SET HOST:PORT\n");
+        printf("USE: ASK SETSERVER HOST:PORT\n");
         return;
     }
 
@@ -305,11 +305,10 @@ void ask_command(void)
     char too_long = read_argument();
     to_ascii();
 
-    // "SET" followed by an address or nothing; other text is a question
-    if (!strncmp(question, "set", 3) &&
-        (!question[3] || (question[3] == ' ' && question[4] >= '0' && question[4] <= '9')))
+    // "SETSERVER" alone or followed by an address; other text is a question
+    if (!strncmp(question, "setserver", 9) && (!question[9] || question[9] == ' '))
     {
-        set_server(question + 3);
+        set_server(question + 9);
     }
     else if (too_long)
         printf("QUESTION TOO LONG\n");

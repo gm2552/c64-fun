@@ -149,12 +149,12 @@ Through VICE's binary monitor, an agent can still load and run programs, reset t
 
 ### What's different: networking
 
-VICE doesn't emulate the C64 Ultimate's networking (UCI), but it does emulate a WiC64 Wi-Fi cartridge, which connects the emulated C64 to the network through your computer. [`c64sockets`](c64sockets) has a driver for each, so the difference is only which driver you build in:
+VICE doesn't emulate the C64 Ultimate's networking (UCI), but it does emulate a WiC64 Wi-Fi cartridge, which connects the emulated C64 to the network through your computer. [`c64sockets`](c64sockets) has a driver for each, and a plain build includes both, so the same program runs on either:
 
 | | On a C64 Ultimate | In VICE |
 |---|---|---|
-| Network device | Built-in networking (UCI). Enable **Command Interface** in its menu | Emulated WiC64. Start VICE with `-userportdevice 23` |
-| Build switch | `-dNET_UCI` | None needed: WiC64 is the default |
+| Network device | Built-in networking (UCI). On firmware 3.15+ it's switched on automatically; on older firmware, enable **Command Interface** in its menu | Emulated WiC64. Start VICE with `-userportdevice 23` |
+| Build switch | None needed: UCI is a default | None needed: WiC64 is a default |
 | Tested | Not yet | Yes |
 
 The `ASK` code, the `/ask` server and everything else stay the same. The [`ask`](ask) README has the steps for both.
@@ -172,7 +172,7 @@ Some starting points, from easy to hard:
 - **Talk to the network.** Use [`c64sockets`](c64sockets) in your own program: fetch a page from a local web server with `http_get` and print it.
 - **Write your own `/ask` server.** Replace the sample with a Spring AI (or any other) app that uses a different LLM, remembers the conversation so follow-up questions work, or colors its answers with PETSCII codes like the ones in [`petscii`](petscii).
 - **Let `ASK` take a variable.** Make `ASK Q$` send the contents of a string variable, so BASIC programs can build questions.
-- **Run `ASK` on real hardware.** Build it with `-dNET_UCI` for a C64 Ultimate and point it at your server with `ASK SET`.
+- **Run `ASK` on real hardware.** The default build includes the C64 Ultimate driver; point it at your server with `ASK SETSERVER`.
 
 ## My Retro-C64 Bag of Tools
 

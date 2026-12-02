@@ -1,7 +1,8 @@
 // Ultimate Command Interface (UCI) driver: the built-in networking of the
 // C64 Ultimate, Ultimate 64 and Ultimate-II+.
 //
-// UCI must be enabled in the Ultimate menu ("Command Interface").
+// On firmware 3.15 and later the driver switches the interface on itself.
+// Older firmware needs "Command Interface" enabled in the Ultimate menu.
 //
 // Written from the protocol as defined by the firmware project
 // (https://github.com/GideonZ/1541ultimate): doc/uci_network_target,
@@ -12,6 +13,11 @@
 //   $DF1D  read: ID ($C9)      write: command bytes
 //   $DF1E  read: response data
 //   $DF1F  read: status text
+//
+// The unlock: writing $AB to $D038 and then $CD to $D036 makes firmware 3.15+
+// map the registers above even when Command Interface is off in the menu.
+// Both writes, in that order, are needed. On other machines these addresses
+// are unused VIC-II registers, so the writes do nothing.
 #include <string.h>
 #include "driver_uci.h"
 
@@ -24,6 +30,7 @@
 #define UCI_RESPONSE()     (*(volatile char*)0xdf1e)
 #define UCI_STATUS_TEXT()  (*(volatile char*)0xdf1f)
 #define UCI_JIFFY()        (*(volatile char*)0x00a2)   // 60Hz clock
+#define UCI_UNLOCK()       ((*(volatile char*)0xd038 = 0xab), (*(volatile char*)0xd036 = 0xcd))
 #endif
 
 // Control bits
@@ -53,6 +60,7 @@
 #define NET_WRITE_SOCKET   0x11
 
 #define IO_TICKS     600      // 10 seconds
+#define UNLOCK_TICKS 180      // 3 seconds for the registers to appear
 #define MAX_READ     512      // stays within one 896 byte reply block
 #define MAX_WRITE    512
 
@@ -194,14 +202,28 @@ static int status_is(char tens, char ones)
     return status_code[0] == tens && status_code[1] == ones;
 }
 
+// The ID register reads $C9 when the interface is there. Its top bit is
+// clear while an interrupt is pending.
+static int id_present(void)
+{
+    return (UCI_ID() & 0x7f) == 0x49;
+}
+
 static int uci_detect(void)
 {
     sock = -1;
 
-    // Read only, so nothing is written to hardware that isn't a UCI.
-    // The top bit of the ID is clear while an interrupt is pending.
-    if ((UCI_ID() & 0x7f) != 0x49)
-        return 0;
+    // Unlock only when the interface isn't mapped already. Unlocking leaves an
+    // abort pending in the Ultimate; transact() waits for that to clear before
+    // sending the first command.
+    if (!id_present())
+    {
+        UCI_UNLOCK();
+        timer_start(UNLOCK_TICKS);
+        while (!id_present())
+            if (timer_expired())
+                return 0;
+    }
 
     command[0] = TARGET_NETWORK;
     command[1] = NET_IDENTIFY;

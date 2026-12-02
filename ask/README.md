@@ -101,12 +101,13 @@ work.
 |---|---|
 | `ASK TELL ME A JOKE` | Asks the rest of the line |
 | `ASK "TELL ME A JOKE":PRINT "DONE"` | Quoted, so more statements can follow on the line |
-| `ASK SET 192.168.1.20:8080` | Uses the server at that address. The port defaults to 8080 |
-| `ASK SET` | Shows the server it uses |
+| `ASK SETSERVER 192.168.1.20:8080` | Uses the server at that address. The port defaults to 8080 |
+| `ASK SETSERVER` | Shows the server it uses |
 | `ASK CLEAR` | Starts a new conversation |
 
 The server starts as `127.0.0.1:8080`. In VICE that means your own computer.
-The setting is lost when the C64 resets.
+The address can also be a host name, except with the Ethernet driver, which has
+no DNS. The setting is lost when the C64 resets.
 
 ### Starting a new conversation
 
@@ -141,7 +142,7 @@ something goes wrong, it prints one of these:
 | Message | Meaning |
 |---|---|
 | `NO NETWORK DEVICE` | No supported network hardware was found. In VICE, check `-userportdevice 23` |
-| `CANNOT REACH SERVER` | Nothing answered at the server address. Is the server running? Check `ASK SET` |
+| `CANNOT REACH SERVER` | Nothing answered at the server address. Is the server running? Check `ASK SETSERVER` |
 | `NO ANSWER (TIMEOUT)` | The server took more than two minutes |
 | `SERVER ERROR` and a code | The server answered with an error, such as `502` when the LLM didn't answer, or `404` from `ASK CLEAR` when the server has no `/clear` endpoint. The server's message follows |
 | `(CUT SHORT)` | The answer was longer than 800 characters, so the end is missing |
@@ -190,13 +191,15 @@ this repo. Its `c64http` part makes the HTTP request, and its sockets layer
 sends the bytes through whichever network hardware the C64 has: a WiC64, the
 built-in networking of a C64 Ultimate (UCI), an RR-Net Ethernet cartridge, or a
 Wi-Fi modem. `ASK` itself doesn't know which one it's using. The build above
-includes only the WiC64 driver; [Real hardware](#real-hardware) covers the
-others.
+includes the two default drivers, UCI for a C64 Ultimate and WiC64 for VICE,
+so the same program works on both. [Real hardware](#real-hardware) covers the
+others. In VICE, `ASK` takes about 3 seconds to install, while it checks for a
+C64 Ultimate first; build with `-dNET_WIC64` to skip that.
 
 Installing the wedge moves the start of BASIC memory up, to protect the
 program's code. That **erases any BASIC program in memory**, so install `ASK`
-before loading or typing your program. BASIC keeps about 22K of memory with one
-network driver, and down to about 10K with all four.
+before loading or typing your program. BASIC keeps about 21K of memory with the
+two default drivers, about 22K with one, and down to about 10K with all four.
 
 ### The `/ask` endpoint
 
@@ -275,21 +278,23 @@ server without changing anything on the C64. For example, a
 - give the LLM tools, or a personality, through its system prompt
 - add PETSCII color codes to the answer, like the ones in [`petscii`](../petscii)
 
-Point `ASK` at it with `ASK SET <address>:<port>`.
+Point `ASK` at it with `ASK SETSERVER <address>:<port>`.
 
 ## Real hardware
 
 `ASK` should work on real hardware, but that is **untested**.
 
-- **Choose the network driver** when you build. With no switch, only the WiC64
-  driver is included. For a C64 Ultimate, build with `-dNET_UCI` and enable
-  **Command Interface** in its menu. The [c64sockets](../c64sockets/README.md)
-  README lists all the drivers.
+- **Build it as usual.** The default build includes the UCI driver for the C64
+  Ultimate, as well as WiC64. On firmware 3.15 and later, `ASK` switches on the
+  Ultimate's **Command Interface** itself; on older firmware, enable it in the
+  Ultimate's menu. For other hardware, or to save memory, choose drivers with
+  `-dNET_...` switches; the [c64sockets](../c64sockets/README.md) README lists
+  them. For example, a C64 Ultimate-only build:
   ```sh
   oscar64 -n -tf=prg -O2 -dNET_UCI -o=build/ask.prg src/main.c
   ```
 - **Let the C64 reach the server.** Start the server with `--host 0.0.0.0`, then
-  on the C64 type `ASK SET <the server's IP address>:8080`.
+  on the C64 type `ASK SETSERVER <the server's IP address>:8080`.
 
 ## Limits
 

@@ -75,8 +75,10 @@ first one that answers. If none does, it returns `NET_ENODEV`.
 The order is UCI, Ethernet, WiC64, then the modem. Checks that are least likely
 to disturb other hardware come first. The modem comes last, because the only
 way to find one is to send it characters. Checking for most of the hardware
-means writing to it (UCI is the exception), which is why you build in only the
-drivers for hardware you have.
+means writing to it, which is why you build in only the drivers for hardware
+you have. The UCI check writes only its unlock (see [UCI](#uci)), to two
+addresses that are unused on other machines, but on a machine without an
+Ultimate it waits 3 seconds for the interface to appear before giving up.
 
 `net_driver_name()` reports which driver was chosen, which helps when
 something doesn't work.
@@ -167,25 +169,31 @@ never as a read of 0 bytes.
 
 ## Choosing drivers
 
-With no switch, only the **WiC64** driver is built in. With any switch, only
-the drivers you name are built in:
+With no switch, the **UCI** and **WiC64** drivers are built in, so the same
+program works on a C64 Ultimate and in VICE. With any switch, only the drivers
+you name are built in:
 
 | Switch | Hardware | Tested |
 |---|---|---|
-| `-dNET_WIC64` | WiC64 module, firmware 2.x (the default) | In VICE |
-| `-dNET_UCI` | Built-in networking of the C64 Ultimate, Ultimate 64 and Ultimate-II+ | Only against a model on a computer |
+| `-dNET_WIC64` | WiC64 module, firmware 2.x (a default) | In VICE |
+| `-dNET_UCI` | Built-in networking of the C64 Ultimate, Ultimate 64 and Ultimate-II+ (a default) | Only against a model on a computer |
 | `-dNET_ETHERNET` | RR-Net Ethernet cartridge (CS8900A) | Only against a model on a computer |
 | `-dNET_MODEM` | Wi-Fi modem on the user port | In VICE at 300 baud, with a stand-in modem |
 
 **Nothing has been tested on real hardware yet.**
 
 ```sh
-oscar64 -n -O2 -dNET_UCI -tf=prg -o=build/example.prg src/main.c               # UCI only
-oscar64 -n -O2 -dNET_UCI -dNET_WIC64 -tf=prg -o=build/example.prg src/main.c   # both
+oscar64 -n -O2 -tf=prg -o=build/example.prg src/main.c                   # UCI and WiC64
+oscar64 -n -O2 -dNET_UCI -tf=prg -o=build/example.prg src/main.c         # UCI only
+oscar64 -n -O2 -dNET_WIC64 -tf=prg -o=build/example.prg src/main.c       # WiC64 only
 ```
 
 In VS Code, add the names to the project's `project-config.json`:
 `"definitions": ["NET_UCI"]`.
+
+Building in only the driver you need saves memory, and with a default build on
+a machine without an Ultimate, `net_init()` waits 3 seconds for the UCI before
+it tries the WiC64. A `-dNET_WIC64` build skips that wait.
 
 Every driver you add takes memory from your program. A program with a memory
 limit, such as `ASK`, has less room left for BASIC with each driver it includes.
@@ -283,8 +291,12 @@ Replies of 900 bytes read without pauses arrived intact in testing.
 
 ### UCI
 
-- For the C64 Ultimate, Ultimate 64 and Ultimate-II+. Enable **Command
-  Interface** in the Ultimate's menu.
+- For the C64 Ultimate, Ultimate 64 and Ultimate-II+.
+- On firmware 3.15 and later, the driver switches the interface on itself: if
+  the UCI's ID register doesn't answer, it writes the unlock (`$AB` to `$D038`,
+  then `$CD` to `$D036`) and waits up to 3 seconds for the interface to appear.
+  This works even when **Command Interface** is off in the Ultimate's menu. On
+  older firmware, turn that setting on yourself.
 - Reads and writes at most 512 bytes per command, which the driver handles.
 - Written from the firmware project's
   [network target document and source](https://github.com/GideonZ/1541ultimate).
