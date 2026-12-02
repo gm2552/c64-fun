@@ -67,6 +67,7 @@
 static int  sock = -1;
 static char command[80];
 static char status_code[2];   // first two characters of the status text
+static volatile char sink;    // every byte read from the Ultimate passes through here
 
 // Call repeatedly while waiting. Returns nonzero once ticks have passed.
 static char last_jiffy;
@@ -165,19 +166,23 @@ static int transact(const char* header, int header_len,
 
         char more = (UCI_STATUS() & ST_STATE) == ST_DATA_MORE;
 
+        // Every byte must be read, even ones that don't fit: reading is what
+        // moves the Ultimate to the next byte. Each byte goes to the volatile
+        // sink first, because Oscar64 1.32.273 dropped the read when the value
+        // was only used in a branch, which left these loops spinning forever.
         while (UCI_STATUS() & ST_DATA_AVAIL)
         {
-            char b = UCI_RESPONSE();
+            sink = UCI_RESPONSE();
             if (head_count < skip)
-                head[head_count++] = b;
+                head[head_count++] = sink;
             else if (stored < size)
-                response[stored++] = b;
+                response[stored++] = sink;
         }
         while (UCI_STATUS() & ST_STATUS_AVAIL)
         {
-            char b = UCI_STATUS_TEXT();
+            sink = UCI_STATUS_TEXT();
             if (status_count < 2)
-                status_code[status_count++] = b;
+                status_code[status_count++] = sink;
         }
 
         UCI_CONTROL(CTL_ACCEPT);

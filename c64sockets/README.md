@@ -176,7 +176,7 @@ you name are built in:
 | Switch | Hardware | Tested |
 |---|---|---|
 | `-dNET_WIC64` | WiC64 module, firmware 2.x (a default) | In VICE |
-| `-dNET_UCI` | Built-in networking of the C64 Ultimate, Ultimate 64 and Ultimate-II+ (a default) | Only against a model on a computer |
+| `-dNET_UCI` | Built-in networking of the C64 Ultimate, Ultimate 64 and Ultimate-II+ (a default) | In [vice-gsync](#testing-in-vice-gsync), a fork of VICE with UCI emulation, and against a model on a computer |
 | `-dNET_ETHERNET` | RR-Net Ethernet cartridge (CS8900A) | Only against a model on a computer |
 | `-dNET_MODEM` | Wi-Fi modem on the user port | In VICE at 300 baud, with a stand-in modem |
 
@@ -295,8 +295,9 @@ Replies of 900 bytes read without pauses arrived intact in testing.
 - On firmware 3.15 and later, the driver switches the interface on itself: if
   the UCI's ID register doesn't answer, it writes the unlock (`$AB` to `$D038`,
   then `$CD` to `$D036`) and waits up to 3 seconds for the interface to appear.
-  This works even when **Command Interface** is off in the Ultimate's menu. On
-  older firmware, turn that setting on yourself.
+  This should work even when **Command Interface** is off in the Ultimate's
+  menu, but that is not yet confirmed on hardware. On older firmware, turn that
+  setting on yourself.
 - Reads and writes at most 512 bytes per command, which the driver handles.
 - Written from the firmware project's
   [network target document and source](https://github.com/GideonZ/1541ultimate).
@@ -309,9 +310,54 @@ Replies of 900 bytes read without pauses arrived intact in testing.
   ```
 
   The model follows our reading of the firmware, so passing says nothing certain
-  about real hardware. To try it, run `example-http` on an Ultimate with
-  `SERVER` set to your computer's address and the test server listening on that
-  address (it listens on `127.0.0.1` only as written).
+  about real hardware. It also runs the driver compiled by your computer's
+  compiler, not Oscar64, so it can't catch problems in the C64 build. The
+  vice-gsync test below found one: Oscar64 dropped reads of response bytes the
+  driver didn't keep, and the driver hung on its first command. The driver now
+  reads every byte through a `volatile` variable.
+
+#### Testing in vice-gsync
+
+Official VICE doesn't emulate the UCI, but
+[vice-gsync](https://github.com/grue74/vice-gsync), a personal fork of VICE
+3.10, does. Its UCI is modeled on firmware 3.15a and covers the DOS, network
+and control targets, with real TCP connections to your computer. In it,
+`ASK` and `example-http` work with only the UCI driver built in.
+
+What it doesn't cover:
+
+- **The unlock.** Its UCI is switched on from the start, so the unlock code
+  never runs.
+- **The HTTP target** (`$06`) of firmware 3.15. This driver doesn't use it,
+  but programs built on it, such as the author's `ask-command`, report that
+  the firmware is too old.
+- **Real hardware.** The fork is another reading of the firmware, so passing
+  in it is good evidence, not proof.
+
+The fork ships Windows builds only. To build it on macOS, follow its README
+("Build on macOS"): install the dependencies with its script, then run
+`./autogen.sh`, `./configure --enable-gtk3ui --with-fastsid` and `make` in
+`vice`. Run it without installing it like this:
+
+1. Make a folder holding a copy of `vice/src/x64sc`.
+2. In that folder, link `C64`, `DRIVES` and `PRINTER` to the ROM folders of an
+   installed VICE (for Homebrew, `$(brew --prefix vice)/share/vice/...`), and
+   `common`, `GLSL` and `Metal` to the fork's own `vice/data/...`. Without
+   these, it can't find the C64 ROMs or its screen shaders, and it crashes.
+3. Build with only the UCI driver, so a pass can't come from another driver,
+   and start the program with `-uci`:
+
+   ```sh
+   oscar64 -n -tf=prg -O2 -dNET_UCI -o=build/example-http.prg src/main.c
+   ./x64sc -default -uci -autostartprgmode 1 build/example-http.prg
+   ```
+
+In the build tested (commit `10b1630`), `-exitscreenshot` crashed the
+emulator, so use the window or VICE's remote monitor to see the screen.
+
+To try the driver on real hardware, run `example-http` on an Ultimate with
+`SERVER` set to your computer's address and the test server listening on that
+address (it listens on `127.0.0.1` only as written).
 
 ### Ethernet
 
